@@ -90,22 +90,32 @@ public partial class LuceneSearchManager
         }
     }
 
+    public void ApplyIntegrityRepairs(IReadOnlyList<IndexIntegrityUpdate> updates, CancellationToken cancellationToken)
+    {
+        if (!TryApplyIntegrityRepairs(null, updates, cancellationToken))
+            throw new InvalidOperationException("The local index writer is not available for integrity repair.");
+    }
+
     public bool TryApplyIntegrityRepairs(long revision, IReadOnlyList<IndexIntegrityUpdate> updates,
+        CancellationToken cancellationToken) =>
+        TryApplyIntegrityRepairs((long?)revision, updates, cancellationToken);
+
+    private bool TryApplyIntegrityRepairs(long? revision, IReadOnlyList<IndexIntegrityUpdate> updates,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (revision != Interlocked.Read(ref _integrityRevision))
+        if (revision.HasValue && revision.Value != Interlocked.Read(ref _integrityRevision))
             return false;
 
         // Convert all documents before acquiring the writer exclusively.
         var operations = updates.Select(update => (Term: GetVersionIdTerm(update.VersionId),
             Document: update.Document == null ? null : GetDocument(update.Document))).ToArray();
-        IndexReader committed;
+        IndexReader? committed;
         _catchUpLock.EnterWriteLock();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!Running || _catchUp != null || _writer == null || revision != _integrityRevision)
+            if (!Running || _catchUp != null || _writer == null || revision.HasValue && revision.Value != _integrityRevision)
                 return false;
             if (operations.Length == 0)
                 return true;
@@ -124,9 +134,12 @@ public partial class LuceneSearchManager
             }
             _writer.Commit(metadata);
             IndexReopenedAt = default;
-            committed = IndexReader.Open(directory, true);
+            committed = revision.HasValue ? IndexReader.Open(directory, true) : null;
         }
         finally { _catchUpLock.ExitWriteLock(); }
+
+        if (committed == null)
+            return true;
 
         using (committed)
         {
@@ -158,17 +171,31 @@ public partial class LuceneSearchManager
         public int ContentDocuments { get; private set; }
 
         public void Export(string scratchDirectory, Action<SavedIndexVersion> write, Action<Difference> issue,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken) =>
+            Export(scratchDirectory, write, issue, static () => { }, cancellationToken);
+
+        public void Export(string scratchDirectory, Action<SavedIndexVersion> write, Action<Difference> issue,
+            Action checkCapacity, CancellationToken cancellationToken)
         {
             var issuePath = Path.Combine(scratchDirectory, "raw-issues.jsonl");
             using var output = File.CreateText(issuePath);
-            var differenceReporter = new DifferenceReporter(row => output.WriteLine(JsonSerializer.Serialize(row)));
+            var count = 0;
+            var differenceReporter = new DifferenceReporter(row =>
+            {
+                output.WriteLine(JsonSerializer.Serialize(row));
+                if (++count % 4096 == 0)
+                {
+                    output.Flush();
+                    checkCapacity();
+                }
+            });
             using var scanner = new Integrity.LuceneSnapshot(reader, differenceReporter, cancellationToken,
                 Path.Combine(scratchDirectory, "lucene.map"), identifyVersions: true);
             ContentDocuments = scanner.ContentDocuments;
             foreach (var row in scanner.ReadVersions())
                 write(new(row.VersionId, row.DocId, scanner.GetMetadata(row.DocId)));
             output.Dispose();
+            checkCapacity();
             foreach (var line in File.ReadLines(issuePath))
             {
                 cancellationToken.ThrowIfCancellationRequested();

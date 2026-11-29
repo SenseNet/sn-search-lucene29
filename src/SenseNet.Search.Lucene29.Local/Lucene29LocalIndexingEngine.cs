@@ -21,7 +21,7 @@ namespace SenseNet.Search.Lucene29
     /// Lucene29 indexing engine for a local environment. Works with a Lucene index stored in the file system.
     /// </summary>
     /// <inheritdoc/>
-    public class Lucene29LocalIndexingEngine : ILuceneIndexingEngine, IIndexCatchUpEngine, IIndexIntegrityEngine
+    public class Lucene29LocalIndexingEngine : ILuceneIndexingEngine, IIndexCatchUpEngine, IIndexIntegrityEngine, IIndexIntegrityWriter
     {
         internal IndexDirectory IndexDirectory => LuceneSearchManager.IndexDirectory;
 
@@ -305,6 +305,10 @@ namespace SenseNet.Search.Lucene29
         bool IIndexIntegrityEngine.TryApplyIntegrityRepairs(long revision, IReadOnlyList<IndexIntegrityUpdate> updates,
             CancellationToken cancellationToken) =>
             LuceneSearchManager.TryApplyIntegrityRepairs(revision, updates, cancellationToken);
+
+        void IIndexIntegrityWriter.ApplyIntegrityRepairs(IReadOnlyList<IndexIntegrityUpdate> updates,
+            CancellationToken cancellationToken) =>
+            LuceneSearchManager.ApplyIntegrityRepairs(updates, cancellationToken);
 
         public IIndexCatchUpSession BeginCatchUp(CancellationToken cancellationToken)
         {
