@@ -29,6 +29,7 @@ namespace SenseNet.Search.Lucene29
     {
         private bool _running;
 
+        /// <inheritdoc/>
         public bool Running
         {
             get => _running;
@@ -37,11 +38,14 @@ namespace SenseNet.Search.Lucene29
                 if (!value)
                     throw new NotSupportedException("Switching off a centralized indexing engine is not supported.");
             }
-        } 
+        }
+        /// <inheritdoc/>
         public bool IndexIsCentralized => true;
+        /// <inheritdoc/>
         public LuceneSearchManager LuceneSearchManager => throw new NotImplementedException(); // this is not necessary in a centralized environment
         private readonly CentralizedOptions _centralizedOptions;
 
+        /// <inheritdoc/>
         public Lucene29CentralizedIndexingEngine(ISearchServiceClient client, IOptions<CentralizedOptions> options)
         {
             //TODO: legacy behavior: remove the pinned instance and create a factory service
@@ -54,7 +58,13 @@ namespace SenseNet.Search.Lucene29
             _centralizedOptions = options.Value;
         }
 
+        /// <inheritdoc/>
         public Task StartAsync(TextWriter consoleOut, CancellationToken cancellationToken)
+            => StartPrivateAsync(consoleOut, cancellationToken);
+        /// <inheritdoc/>
+        public Task StartForMaintenanceAsync(TextWriter consoleOut, CancellationToken cancellationToken)
+            => StartPrivateAsync(consoleOut, cancellationToken);
+        private Task StartPrivateAsync(TextWriter consoleOut, CancellationToken cancellationToken)
         {
             // start the underlying client
             var client = SearchServiceClient.Instance;
@@ -67,6 +77,8 @@ namespace SenseNet.Search.Lucene29
             return Task.CompletedTask;
         }
 
+
+        /// <inheritdoc/>
         public Task ShutDownAsync(CancellationToken cancellationToken)
         {
             //TODO: we may write the indexing state (last activity id) to the index in the future
@@ -79,6 +91,7 @@ namespace SenseNet.Search.Lucene29
             return Task.CompletedTask;
         }
 
+        /// <inheritdoc/>
         public async Task<BackupResponse> BackupAsync(string target, CancellationToken cancellationToken)
         {
             BackupResponse result;
@@ -99,16 +112,19 @@ namespace SenseNet.Search.Lucene29
             return result;
         }
 
+        /// <inheritdoc/>
         public Task<BackupResponse> QueryBackupAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(SearchServiceClient.Instance.QueryBackup());
         }
 
+        /// <inheritdoc/>
         public Task<BackupResponse> CancelBackupAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(SearchServiceClient.Instance.CancelBackup());
         }
 
+        /// <inheritdoc/>
         public Task ClearIndexAsync(CancellationToken cancellationToken)
         {
             Retrier.Retry(SearchServiceClient.RetryCount, SearchServiceClient.RetryWaitMilliseconds, typeof(CommunicationException),
@@ -117,6 +133,7 @@ namespace SenseNet.Search.Lucene29
             return Task.CompletedTask;
         }
 
+        /// <inheritdoc/>
         public Task<IndexingActivityStatus> ReadActivityStatusFromIndexAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(Retrier.Retry(SearchServiceClient.RetryCount,
@@ -124,6 +141,7 @@ namespace SenseNet.Search.Lucene29
                 () => SearchServiceClient.Instance.ReadActivityStatusFromIndex()));
         }
 
+        /// <inheritdoc/>
         public Task WriteActivityStatusToIndexAsync(IndexingActivityStatus state, CancellationToken cancellationToken)
         {
             //TODO: we may write the indexing state (last activity id) to the index in the future
@@ -135,7 +153,8 @@ namespace SenseNet.Search.Lucene29
 
             return Task.CompletedTask;
         }
-        
+
+        /// <inheritdoc/>
         public Task WriteIndexAsync(IEnumerable<SnTerm> deletions, IEnumerable<DocumentUpdate> updates, IEnumerable<IndexDocument> additions, CancellationToken cancellationToken)
         {
             // local function for partitioning index document collections
@@ -219,12 +238,14 @@ namespace SenseNet.Search.Lucene29
                 () => SearchServiceClient.Instance.SetIndexingInfo(analyzers, indexFieldTypes, sortInfo));
         }
 
+        /// <inheritdoc/>
         public Analyzer GetAnalyzer()
         {
             // this is not needed on the web server in a centralized environment
             throw new NotImplementedException();
         }
 
+        /// <inheritdoc/>
         public IDictionary<string, string> GetConfigurationInfo()
         {
             return Retrier.Retry(SearchServiceClient.RetryCount,
@@ -232,6 +253,7 @@ namespace SenseNet.Search.Lucene29
                 () => SearchServiceClient.Instance.GetConfigurationInfo());
         }
 
+        /// <inheritdoc/>
         public IDictionary<string, string> GetHealth()
         {
             return Retrier.Retry(SearchServiceClient.RetryCount,
