@@ -79,7 +79,7 @@ public partial class LuceneSearchManager
             using var scanner = new Integrity.LuceneSnapshot(reader, differences, cancellationToken,
                 Path.Combine(scratchDirectory, "probe.map"), identifyVersions: true);
             var documents = scanner.ReadVersions().Where(row => ids.Contains(row.VersionId))
-                .Select(row => new SavedIndexVersion(row.VersionId, row.DocId, scanner.GetMetadata(row.DocId))).ToArray();
+                .Select(scanner.DescribeVersion).ToArray();
             foreach (var document in documents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -193,7 +193,7 @@ public partial class LuceneSearchManager
                 Path.Combine(scratchDirectory, "lucene.map"), identifyVersions: true);
             ContentDocuments = scanner.ContentDocuments;
             foreach (var row in scanner.ReadVersions())
-                write(new(row.VersionId, row.DocId, scanner.GetMetadata(row.DocId)));
+                write(scanner.DescribeVersion(row));
             output.Dispose();
             checkCapacity();
             foreach (var line in File.ReadLines(issuePath))

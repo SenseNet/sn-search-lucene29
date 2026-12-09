@@ -87,11 +87,16 @@ public sealed class LuceneSnapshot : IDisposable
         {
             VersionId = versionId,
             NodeId = metadata.NodeId > 0 ? metadata.NodeId : null,
-            Index = new SavedIndexVersion(versionId ?? 0, doc, metadata)
+            Index = new SavedIndexVersion(versionId ?? 0, doc, metadata) { Path = GetStoredPath(doc) }
         };
     }
 
-    public bool HasStoredPath(int docId) => _reader.Document(docId, PathSelector).Get("Path") != null;
+    internal SavedIndexVersion DescribeVersion(IndexVersion row) =>
+        new(row.VersionId, row.DocId, GetMetadata(row.DocId)) { Path = GetStoredPath(row.DocId) };
+
+    public bool HasStoredPath(int docId) => GetStoredPath(docId) != null;
+
+    private string? GetStoredPath(int docId) => _reader.Document(docId, PathSelector).Get("Path");
 
     public bool HistoricalNodeTimestampIsAllowed(int docId)
     {
@@ -145,8 +150,8 @@ public sealed class LuceneSnapshot : IDisposable
                     var doc = docs.Doc();
                     var data = _metadata[doc];
                     if (!IsContent(doc) || data.NodeId != node || data.IsLastDraft) continue;
-                    if (!loaded) { draftPath = _reader.Document(draftId, PathSelector).Get("Path"); loaded = true; }
-                    var path = _reader.Document(doc, PathSelector).Get("Path");
+                    if (!loaded) { draftPath = GetStoredPath(draftId); loaded = true; }
+                    var path = GetStoredPath(doc);
                     data.DraftDocId = draftId;
                     data.MissingOwnPath = path == null;
                     data.MissingDraftPath = draftPath == null;
