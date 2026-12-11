@@ -29,7 +29,11 @@ public class OnlineIntegrityTests
                 manager.WriteIndex(null, null, new[] { Document(43) });
                 manager.WriteActivityStatusToIndex(new IndexingActivityStatus { LastActivityId = 12, Gaps = [11] });
                 var rows = new List<SavedIndexVersion>();
-                check.Export(directory, rows.Add, _ => { }, CancellationToken.None);
+                var pathsFromIssues = new List<string?>();
+                check.Export(directory, rows.Add, issue => pathsFromIssues.Add(issue.Path), CancellationToken.None);
+                Assert.IsTrue(pathsFromIssues.Count > 0);
+                Assert.IsTrue(pathsFromIssues.All(path => path == "/Root/42"));
+                Assert.AreEqual("/Root/42", rows.Single().Path);
                 CollectionAssert.AreEqual(new[] { 42 }, rows.Select(row => row.VersionId).ToArray());
                 Assert.AreEqual(10, check.Activity.LastActivityId);
             }
@@ -130,6 +134,8 @@ public class OnlineIntegrityTests
     {
         var document = new IndexDocument();
         document.Add(new IndexField(IndexFieldName.VersionId, id, IndexingMode.AnalyzedNoNorms,
+            IndexStoringMode.Yes, IndexTermVector.No));
+        document.Add(new IndexField(IndexFieldName.Path, $"/Root/{id}", IndexingMode.NotAnalyzed,
             IndexStoringMode.Yes, IndexTermVector.No));
         return document;
     }

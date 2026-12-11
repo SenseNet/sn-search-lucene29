@@ -83,6 +83,14 @@ namespace SenseNet.Search.Lucene29
         {
             return StartAsync(consoleOut, true, cancellationToken);
         }
+        /// <inheritdoc />
+        /// <summary>
+        /// Starts the underlying Lucene search manager.
+        /// </summary>
+        public Task StartForMaintenanceAsync(TextWriter consoleOut, CancellationToken cancellationToken)
+        {
+            return StartAsync(consoleOut, false, cancellationToken);
+        }
 
         /// <summary>
         /// Entrance for tests only.
